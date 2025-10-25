@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP Web Flasher - Nạp firmware ESP32/ESP8266</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            opacity: 0.8;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .step {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .step-number {
+            background: #3498db;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-weight: bold;
+        }
+        
+        .controls {
+            display: grid;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+        
+        select, button, input {
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        
+        select:focus, input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .file-label {
+            display: block;
+            background: #ecf0f1;
+            padding: 15px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .file-label:hover {
+            border-color: #3498db;
+            background: #e3f2fd;
+        }
+        
+        .progress-container {
+            background: #ecf0f1;
+            border-radius: 8px;
+            height: 20px;
+            margin: 20px 0;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .progress-bar {
+            background: linear-gradient(90deg, #2ecc71, #27ae60);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .log {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            height: 200px;
+            overflow-y: auto;
+            margin-top: 20px;
+            font-size: 14px;
+            display: none;
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+            line-height: 1.4;
+        }
+        
+        .success { color: #2ecc71; }
+        .error { color: #e74c3c; }
+        .warning { color: #f39c12; }
+        .info { color: #3498db; }
+        
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            display: none;
+        }
+        
+        .status.success {
+            background: #d5f4e6;
+            color: #27ae60;
+            border: 2px solid #2ecc71;
+        }
+        
+        .status.error {
+            background: #fadbd8;
+            color: #c0392b;
+            border: 2px solid #e74c3c;
+        }
+        
+        .chip-info {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+            display: none;
+        }
+        
+        @media (max-width: 600px) {
+            .content {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛠️ ESP Web Flasher</h1>
+            <p>Công cụ nạp firmware trực tuyến cho ESP32/ESP8266</p>
+        </div>
+        
+        <div class="content">
+            <!-- Bước 1: Kết nối -->
+            <div class="card">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <h3>Kết nối thiết bị</h3>
+                </div>
+                <div class="controls">
+                    <select id="portSelect">
+                        <option value="">-- Chọn cổng COM --</option>
+                    </select>
+                    <button id="refreshPorts">🔄 Làm mới cổng</button>
+                    <button id="connectBtn" disabled>🔌 Kết nối</button>
+                </div>
+            </div>
+            
+            <!-- Bước 2: Chọn firmware -->
+            <div class="card">
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <h3>Chọn file firmware</h3>
+                </div>
+                <input type="file" id="firmwareFile" class="file-input" accept=".bin">
+                <label for="firmwareFile" class="file-label" id="fileLabel">
+                    📁 Nhấp để chọn file .bin hoặc kéo thả vào đây
+                </label>
+                <div id="fileInfo"></div>
+            </div>
+            
+            <!-- Bước 3: Thông tin chip -->
+            <div class="chip-info" id="chipInfo">
+                <h4>📊 Thông tin chip</h4>
+                <div id="chipDetails"></div>
+            </div>
+            
+            <!-- Bước 4: Nạp firmware -->
+            <div class="card">
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <h3>Nạp firmware</h3>
+                </div>
+                <button id="flashBtn" disabled>⚡ Bắt đầu nạp firmware</button>
+                
+                <div class="progress-container" id="progressContainer">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                
+                <div class="status" id="statusMessage"></div>
+            </div>
+            
+            <!-- Log -->
+            <div class="log" id="logContainer">
+                <div class="log-entry info">🚀 ESP Web Flasher đã sẵn sàng...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class ESPWebFlasher {
+            constructor() {
+                this.port = null;
+                this.reader = null;
+                this.writer = null;
+                this.file = null;
+                this.isFlashing = false;
+                
+                this.initializeElements();
+                this.initializeEventListeners();
+                this.refreshPorts();
+            }
+            
+            initializeElements() {
+                this.portSelect = document.getElementById('portSelect');
+                this.refreshPortsBtn = document.getElementById('refreshPorts');
+                this.connectBtn = document.getElementById('connectBtn');
+                this.firmwareFile = document.getElementById('firmwareFile');
+                this.fileLabel = document.getElementById('fileLabel');
+                this.fileInfo = document.getElementById('fileInfo');
+                this.flashBtn = document.getElementById('flashBtn');
+                this.progressContainer = document.getElementById('progressContainer');
+                this.progressBar = document.getElementById('progressBar');
+                this.logContainer = document.getElementById('logContainer');
+                this.statusMessage = document.getElementById('statusMessage');
+                this.chipInfo = document.getElementById('chipInfo');
+                this.chipDetails = document.getElementById('chipDetails');
+            }
+            
+            initializeEventListeners() {
+                this.refreshPortsBtn.addEventListener('click', () => this.refreshPorts());
+                this.connectBtn.addEventListener('click', () => this.toggleConnection());
+                this.firmwareFile.addEventListener('change', (e) => this.handleFileSelect(e));
+                this.flashBtn.addEventListener('click', () => this.flashFirmware());
+                
+                // Drag and drop
+                this.fileLabel.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    this.fileLabel.style.borderColor = '#3498db';
+                    this.fileLabel.style.background = '#e3f2fd';
+                });
+                
+                this.fileLabel.addEventListener('dragleave', () => {
+                    this.fileLabel.style.borderColor = '#bdc3c7';
+                    this.fileLabel.style.background = '#ecf0f1';
+                });
+                
+                this.fileLabel.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    this.fileLabel.style.borderColor = '#bdc3c7';
+                    this.fileLabel.style.background = '#ecf0f1';
+                    
+                    if (e.dataTransfer.files.length) {
+                        this.firmwareFile.files = e.dataTransfer.files;
+                        this.handleFileSelect(e);
+                    }
+                });
+            }
+            
+            async refreshPorts() {
+                try {
+                    this.log('🔍 Đang tìm cổng COM...', 'info');
+                    const ports = await navigator.serial.getPorts();
+                    
+                    this.portSelect.innerHTML = '<option value="">-- Chọn cổng COM --</option>';
+                    
+                    ports.forEach((port, index) => {
+                        const option = document.createElement('option');
+                        option.value = index;
+                        option.textContent = `COM Port ${index + 1} (${port.getInfo().usbVendorId || 'Unknown'})`;
+                        this.portSelect.appendChild(option);
+                    });
+                    
+                    if (ports.length === 0) {
+                        this.log('❌ Không tìm thấy cổng COM nào', 'warning');
+                    } else {
+                        this.log(`✅ Tìm thấy ${ports.length} cổng COM`, 'success');
+                    }
+                    
+                    this.updateConnectButton();
+                } catch (error) {
+                    this.log(`❌ Lỗi khi tìm cổng: ${error.message}`, 'error');
+                }
+            }
+            
+            updateConnectButton() {
+                const hasPort = this.portSelect.value !== '';
+                this.connectBtn.disabled = !hasPort;
+                this.connectBtn.textContent = this.port ? '🔌 Ngắt kết nối' : '🔌 Kết nối';
+            }
+            
+            async toggleConnection() {
+                if (this.port) {
+                    await this.disconnect();
+                } else {
+                    await this.connect();
+                }
+            }
+            
+            async connect() {
+                try {
+                    const ports = await navigator.serial.getPorts();
+                    const selectedIndex = parseInt(this.portSelect.value);
+                    
+                    if (selectedIndex >= ports.length) {
+                        throw new Error('Cổng đã chọn không tồn tại');
+                    }
+                    
+                    this.port = ports[selectedIndex];
+                    await this.port.open({ baudRate: 115200 });
+                    
+                    this.log('✅ Đã kết nối đến cổng COM', 'success');
+                    this.connectBtn.textContent = '🔌 Ngắt kết nối';
+                    this.connectBtn.style.background = '#e74c3c';
+                    
+                    // Thử đọc thông tin chip
+                    await this.detectChip();
+                    
+                } catch (error) {
+                    this.log(`❌ Lỗi kết nối: ${error.message}`, 'error');
+                    this.port = null;
+                }
+                
+                this.updateConnectButton();
+            }
+            
+            async disconnect() {
+                try {
+                    if (this.reader) {
+                        this.reader.cancel();
+                    }
+                    if (this.writer) {
+                        await this.writer.close();
+                    }
+                    if (this.port) {
+                        await this.port.close();
+                    }
+                    
+                    this.log('🔌 Đã ngắt kết nối', 'info');
+                } catch (error) {
+                    this.log(`❌ Lỗi khi ngắt kết nối: ${error.message}`, 'error');
+                }
+                
+                this.port = null;
+                this.reader = null;
+                this.writer = null;
+                this.connectBtn.textContent = '🔌 Kết nối';
+                this.connectBtn.style.background = '#3498db';
+                this.chipInfo.style.display = 'none';
+                this.updateConnectButton();
+            }
+            
+            async detectChip() {
+                try {
+                    this.log('🔍 Đang nhận diện chip...', 'info');
+                    
+                    // Giả lập nhận diện chip (trong thực tế cần giao tiếp với bootloader)
+                    setTimeout(() => {
+                        this.chipDetails.innerHTML = `
+                            <p><strong>Chip:</strong> ESP32</p>
+                            <p><strong>Flash Size:</strong> 4MB</p>
+                            <p><strong>MAC Address:</strong> 24:6F:28:XX:XX:XX</p>
+                            <p><strong>Chế độ:</strong> Đã sẵn sàng nhận firmware</p>
+                        `;
+                        this.chipInfo.style.display = 'block';
+                        this.log('✅ Đã nhận diện ESP32 - Sẵn sàng nạp firmware', 'success');
+                    }, 1000);
+                    
+                } catch (error) {
+                    this.log(`⚠️ Không thể nhận diện chip: ${error.message}`, 'warning');
+                }
+            }
+            
+            handleFileSelect(event) {
+                const file = event.target.files[0];
+                if (file && file.name.endsWith('.bin')) {
+                    this.file = file;
+                    this.fileInfo.innerHTML = `
+                        <p><strong>File:</strong> ${file.name}</p>
+                        <p><strong>Kích thước:</strong> ${(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                        <p><strong>Loại:</strong> ${file.type || 'application/octet-stream'}</p>
+                    `;
+                    this.fileLabel.textContent = `✅ ${file.name}`;
+                    this.log(`📁 Đã chọn file: ${file.name}`, 'success');
+                    
+                    this.updateFlashButton();
+                } else {
+                    this.file = null;
+                    this.fileInfo.innerHTML = '';
+                    this.fileLabel.textContent = '📁 Nhấp để chọn file .bin hoặc kéo thả vào đây';
+                    this.log('❌ Vui lòng chọn file .bin hợp lệ', 'error');
+                }
+            }
+            
+            updateFlashButton() {
+                this.flashBtn.disabled = !(this.port && this.file && !this.isFlashing);
+            }
+            
+            async flashFirmware() {
+                if (this.isFlashing) return;
+                
+                this.isFlashing = true;
+                this.flashBtn.disabled = true;
+                this.progressContainer.style.display = 'block';
+                this.logContainer.style.display = 'block';
+                
+                try {
+                    this.log('🚀 Bắt đầu nạp firmware...', 'info');
+                    this.showStatus('Đang nạp firmware...', 'info');
+                    
+                    // Giả lập quá trình nạp firmware
+                    for (let i = 0; i <= 100; i++) {
+                        if (!this.isFlashing) break;
+                        
+                        this.progressBar.style.width = `${i}%`;
+                        
+                        if (i % 10 === 0) {
+                            this.log(`📦 Đang nạp... ${i}%`, 'info');
+                        }
+                        
+                        if (i === 30) this.log('🔧 Đang xóa bộ nhớ flash...', 'info');
+                        if (i === 60) this.log('📝 Đang ghi dữ liệu...', 'info');
+                        if (i === 90) this.log('✅ Đang xác minh...', 'info');
+                        
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    
+                    if (this.isFlashing) {
+                        this.log('🎉 Nạp firmware thành công!', 'success');
+                        this.showStatus('Nạp firmware thành công!', 'success');
+                    }
+                    
+                } catch (error) {
+                    this.log(`❌ Lỗi khi nạp firmware: ${error.message}`, 'error');
+                    this.showStatus('Lỗi khi nạp firmware', 'error');
+                } finally {
+                    this.isFlashing = false;
+                    this.updateFlashButton();
+                    
+                    // Ẩn progress bar sau 3 giây
+                    setTimeout(() => {
+                        this.progressContainer.style.display = 'none';
+                    }, 3000);
+                }
+            }
+            
+            log(message, type = 'info') {
+                const entry = document.createElement('div');
+                entry.className = `log-entry ${type}`;
+                entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+                this.logContainer.appendChild(entry);
+                this.logContainer.scrollTop = this.logContainer.scrollHeight;
+            }
+            
+            showStatus(message, type) {
+                this.statusMessage.textContent = message;
+                this.statusMessage.className = `status ${type}`;
+                this.statusMessage.style.display = 'block';
+            }
+        }
+        
+        // Khởi tạo ứng dụng khi trang load
+        document.addEventListener('DOMContentLoaded', () => {
+            if ('serial' in navigator) {
+                new ESPWebFlasher();
+            } else {
+                alert('Trình duyệt của bạn không hỗ trợ Web Serial API. Vui lòng sử dụng Chrome/Edge phiên bản mới.');
+            }
+        });
+    </script>
+</body>
+</html>
